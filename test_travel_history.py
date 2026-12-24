@@ -45,6 +45,31 @@ class TravelHistoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_corrections([], {"from": "2031-03-01", "trips": [early]})
 
+    def test_inserts_a_short_trip_inside_a_stay(self):
+        short = {"start": "2030-07-04", "end": "2030-07-07", "place": "Cairo", "country": "Egypt"}
+        cairo = trip("2030-07-04", "2030-07-07", "Cairo", "Egypt")
+        self.assertEqual(sorted(apply_corrections([trip("2030-06-01", "2030-08-01")], {"insert": [short]})),
+                         [trip("2030-06-01", "2030-07-04"), cairo, trip("2030-07-07", "2030-08-01")])
+
+    def test_insert_across_two_stays_and_over_a_whole_stay(self):
+        short = {"start": "2030-07-04", "end": "2030-07-07", "place": "Cairo", "country": "Egypt"}
+        cairo = trip("2030-07-04", "2030-07-07", "Cairo", "Egypt")
+        stays = [trip("2030-06-01", "2030-07-04"), trip("2030-07-05", "2030-07-06", "Quito", "Ecuador"),
+                 trip("2030-07-06", "2030-08-01", "Oslo", "Norway")]
+        self.assertEqual(sorted(apply_corrections(stays, {"insert": [short]})),
+                         [trip("2030-06-01", "2030-07-04"), cairo, trip("2030-07-07", "2030-08-01", "Oslo", "Norway")])
+
+    def test_insert_keeps_a_one_day_stay_on_its_travel_days(self):
+        short = {"start": "2030-07-04", "end": "2030-07-07", "place": "Cairo", "country": "Egypt"}
+        for day in ("2030-07-04", "2030-07-07"):
+            quito = trip(day, day, "Quito", "Ecuador")
+            self.assertIn(quito, apply_corrections([quito], {"insert": [short]}))
+
+    def test_rejects_incomplete_or_misspelled_corrections(self):
+        for bad in ({"from": "2031-03-01"}, {"trips": []}, {"inserts": []}):
+            with self.assertRaises(ValueError):
+                apply_corrections([], bad)
+
     def test_joins_back_to_back_stays_in_one_place(self):
         text = render([trip("2030-01-01", "2030-06-01"), trip("2030-06-01", "2032-12-31")])
         self.assertEqual(text, "# Travel history\n\n## 2030 - 2032\n\n- January 1 - December 31 : Lima, Peru\n")

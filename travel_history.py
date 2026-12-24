@@ -6,9 +6,12 @@
   ./travel_history.py --until 2031-05-31           drop everything after a date
 
 If travel-corrections.json exists next to this script (or --corrections FILE is
-given), its trips replace the export from its "from" date on:
+given), "trips" replace the export from the "from" date on, and "insert" adds
+short trips inside longer stays, which continue afterwards. Both are optional:
 
-  {"from": "2031-03-01",
+  {"insert": [{"start": "2030-07-04", "end": "2030-07-07",
+               "place": "Cairo", "country": "Egypt"}],
+   "from": "2031-03-01",
    "trips": [{"start": "2031-03-02", "end": "2031-04-10",
               "place": "Oslo", "country": "Norway"}]}
 """
@@ -53,15 +56,41 @@ def clip(trips, last_day):
     return [(s, min(e, last_day), label) for s, e, label in trips if s <= last_day]
 
 
-def apply_corrections(trips, corrections):
-    cutoff = date.fromisoformat(corrections["from"])
-    kept = clip([t for t in trips if t[0] < cutoff], cutoff)
-    fixed = [make_trip(t["start"], t["end"], t["place"], t["country"])
-             for t in corrections["trips"]]
-    for start, _, label in fixed:
+def replace_from(trips, cutoff, replacements):
+    for start, _, label in replacements:
         if start < cutoff:
             raise ValueError(f'correction {label} starts {start}, before "from" {cutoff}')
-    return kept + fixed
+    return clip([t for t in trips if t[0] < cutoff], cutoff) + replacements
+
+
+def insert_trip(trips, new):
+    """Give new its days; the stay around it keeps the days before and after."""
+    result = [new]
+    for start, end, label in trips:
+        if start == end and start in new[:2]:  # one-day stay on a travel day
+            result.append((start, end, label))
+            continue
+        if start < new[0]:
+            result.append((start, min(end, new[0]), label))
+        if end > new[1]:
+            result.append((max(start, new[1]), end, label))
+    return result
+
+
+def apply_corrections(trips, corrections):
+    unknown = set(corrections) - {"insert", "from", "trips"}
+    if unknown or ("from" in corrections) != ("trips" in corrections):
+        raise ValueError('corrections take "insert" and/or "from" with "trips"')
+
+    def read(key):
+        return [make_trip(t["start"], t["end"], t["place"], t["country"])
+                for t in corrections.get(key, [])]
+
+    if "from" in corrections:
+        trips = replace_from(trips, date.fromisoformat(corrections["from"]), read("trips"))
+    for new in read("insert"):
+        trips = insert_trip(trips, new)
+    return trips
 
 
 def merge_adjacent(trips):

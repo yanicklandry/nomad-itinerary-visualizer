@@ -1,0 +1,5 @@
+# Personal travel data: input, corrections and output of travel_history.py
+nomads-*.json
+travel-corrections.json
+travel-history.md
+__pycache__/

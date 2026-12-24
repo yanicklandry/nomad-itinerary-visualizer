@@ -32,3 +32,17 @@ GitHub Pages: https://yanicklandry.github.io/nomad-itinerary-visualizer/
 ## Updating
 
 Edit `index.html`: route data is the `ROWS` array (blocks are `[city, start, end]`, end = departure day) and transport legs are the `transportLegs` object. Bump the version label when publishing.
+
+## Travel history script
+
+`travel_history.py` turns a Nomads trip export into a year-by-year Markdown list (Python 3, no dependencies):
+
+```bash
+./travel_history.py
+```
+
+It reads the live nomads.com profile by default; pass another export URL or a saved JSON file to use that instead. The result goes to `travel-history.md` next to the script. Options: `--until YYYY-MM-DD` to stop at a date, `-o FILE` (`-` for stdout), `--no-corrections`.
+
+When the export is wrong or incomplete, put the real stays in `travel-corrections.json` next to the script (format in the script's `--help`): they replace the export from the `from` date on, so nothing later in the export is used. The exports, the corrections and the result are personal data and are ignored by git.
+
+Tests: `python3 -m unittest`
